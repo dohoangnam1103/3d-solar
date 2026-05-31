@@ -1,0 +1,16 @@
+[Unit]
+Description=Solar 3D quick tunnel (cloudflare)
+After=network.target solar3d.service
+Wants=solar3d.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/cloudflared tunnel --url http://localhost:8080 --no-autoupdate
+Restart=always
+RestartSec=5
+User=root
+StandardOutput=append:/var/log/solar3d-tunnel.log
+StandardError=append:/var/log/solar3d-tunnel.log
+
+[Install]
+WantedBy=multi-user.target

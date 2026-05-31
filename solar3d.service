@@ -1,0 +1,16 @@
+[Unit]
+Description=Solar 3D static site
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/var/www/solar3d
+Environment=PORT=8080
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/node /var/www/solar3d/server.cjs
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target
