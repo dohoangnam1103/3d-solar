@@ -652,7 +652,7 @@ export default function Demo2() {
           📷 Lưu ảnh mô phỏng
         </button>
 
-        <a className="back-link" href="/">← Về demo 1</a>
+        <a className="back-link" href="/demo1">← Xem demo 1</a>
       </div>
     </div>
   )

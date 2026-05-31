@@ -267,6 +267,8 @@ export default function App() {
         <button className="save-btn" onClick={saveImage}>
           📷 Lưu ảnh mô phỏng
         </button>
+
+        <a className="back-link" href="/">← Về demo chính</a>
       </div>
     </div>
   )
