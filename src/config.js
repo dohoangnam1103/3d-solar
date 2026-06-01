@@ -7,13 +7,17 @@ export const PANEL = {
   height: 2.28, // chiều dài tấm pin
   thickness: 0.04,
   powerKw: 0.58, // công suất mỗi tấm (kW)
-  gap: 0.03, // khe hở giữa các tấm
+  gap: 0.02, // khe hở 2cm giữa các tấm trong cùng string
 }
 
 // Kích thước mẫu nhà chung chung (footprint).
 export const HOUSE = {
   width: 9, // chiều ngang nhà (trục X)
   depth: 11, // chiều sâu nhà (trục Z)
+  lMainWidth: 9, // chiều rộng khối mái chính chữ L
+  lMainDepth: 6, // chiều dài khối mái chính chữ L
+  lWingWidth: 4.5, // chiều rộng khối mái nhánh chữ L
+  lWingDepth: 5, // chiều dài khối mái nhánh chữ L
   wallHeight: 6, // chiều cao tường (2 tầng)
   roofHeight: 2.4, // chiều cao phần mái dốc
 }
@@ -51,6 +55,30 @@ export const ROOF_TYPES = {
     roughness: 0.9,
     shape: 'flat',
     texture: null,
+  },
+  chuL: {
+    label: 'Mái chữ L',
+    color: '#9e4a3c',
+    metalness: 0.05,
+    roughness: 0.85,
+    shape: 'l',
+    texture: 'tile',
+  },
+  chuLNguoc: {
+    label: 'Mái chữ L ngược',
+    color: '#9e4a3c',
+    metalness: 0.05,
+    roughness: 0.85,
+    shape: 'l-mirror',
+    texture: 'tile',
+  },
+  chuT: {
+    label: 'Mái chữ T',
+    color: '#9e4a3c',
+    metalness: 0.05,
+    roughness: 0.85,
+    shape: 't',
+    texture: 'tile',
   },
 }
 

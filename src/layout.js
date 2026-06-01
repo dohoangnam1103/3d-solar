@@ -176,14 +176,27 @@ export function layoutBlock(n, orientation = 'portrait', panel = PANEL, cols = n
 
 // Số MẶT dốc lắp pin được của mỗi loại mái, kèm kích thước vùng đặt [areaW, areaH].
 // Mái ngói/Nhật có 2 mặt dốc → 2 chuỗi sẽ chia ra 2 bên.
-export function roofFaces(roofShape) {
-  const { width, depth, roofHeight } = HOUSE
+export function roofFaces(roofShape, dims = HOUSE) {
+  const { width, depth, roofHeight } = dims
   if (roofShape === 'flat') {
     return [{ areaW: width - 1.2, areaH: depth - 1.2 }]
   }
   if (roofShape === 'mono') {
     const slope = Math.hypot(depth, roofHeight)
     return [{ areaW: width - 1.2, areaH: slope - 1.6 }]
+  }
+  if (roofShape === 'l' || roofShape === 'l-mirror' || roofShape === 't') {
+    const mainDepth = dims.lMainDepth ?? depth * 0.55
+    const wingWidth = dims.lWingWidth ?? width * 0.48
+    const wingDepth = dims.lWingDepth ?? depth * 0.45
+    const mainSlope = Math.hypot(mainDepth / 2, roofHeight)
+    const sideSlope = Math.hypot(wingWidth / 2, roofHeight)
+    return [
+      { areaW: width - 1.2, areaH: mainSlope - 1.2 },
+      { areaW: width - 1.2, areaH: mainSlope - 1.2 },
+      { areaW: sideSlope - 1.2, areaH: wingDepth - 1.2 },
+      { areaW: sideSlope - 1.2, areaH: wingDepth - 1.2 },
+    ]
   }
   // gable & hip: 2 mặt dốc (trước & sau)
   const slope = Math.hypot(depth / 2, roofHeight)
@@ -210,6 +223,10 @@ export function roofArea(roofShape) {
     // mái Nhật dốc 4 phía: mặt dốc nhỏ hơn
     const slope = Math.hypot(HOUSE.depth / 2, HOUSE.roofHeight)
     return [HOUSE.width - margin * 2.5, slope - margin]
+  }
+  if (roofShape === 'l' || roofShape === 'l-mirror' || roofShape === 't') {
+    const slope = Math.hypot(HOUSE.depth / 2, HOUSE.roofHeight)
+    return [HOUSE.width - margin * 2, slope - margin]
   }
   // gable (ngói): 1 mặt dốc
   const slope = Math.hypot(HOUSE.depth / 2, HOUSE.roofHeight)

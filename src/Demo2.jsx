@@ -11,16 +11,25 @@ import HouseShell, { useHouseGeometry } from './HouseShell.jsx'
 import MovableString from './MovableString.jsx'
 import CompassRose from './CompassRose.jsx'
 import useCompass from './useCompass.js'
-import { effectiveFrameTiltDirection, maxFrameRailOffset } from './frameGeometry.js'
+import {
+  compactFramesForStrings,
+  effectiveFrameTiltDirection,
+  maxFrameRailOffset,
+} from './frameGeometry.js'
 import {
   FRAME_HEIGHT,
-  FRAME_TILT_DIRECTION_SLIDER,
-  FRAME_TILT_DIRECTIONS,
   MOUNT_TYPES,
   ROOF_TYPES,
   HOUSE,
   PANEL,
 } from './config.js'
+import {
+  BUILDING_DIMENSION_MAX,
+  DEFAULT_DEMO2_STATE,
+  DEMO2_STORAGE_KEY,
+  nextStringId,
+  parseDemo2State,
+} from './demo2Storage.js'
 import { groundTexture } from './textures.js'
 
 import * as THREE from 'three'
@@ -65,7 +74,7 @@ function Scene({
   strings,
   selectedId,
   onSelect,
-  onDragOffset,
+  onDragState,
   onGrab,
   onRelease,
   dragging,
@@ -114,6 +123,7 @@ function Scene({
             <MovableString
               key={s.id}
               face={face}
+              faces={faces}
               count={s.count}
               offset={s.offset}
               spin={s.spin}
@@ -122,7 +132,7 @@ function Scene({
               faceIndex={s.faceIndex}
               selected={s.id === selectedId}
               onSelect={() => onSelect(s.id)}
-              onDragOffset={(uv) => onDragOffset(s.id, uv)}
+              onDragState={(state) => onDragState(s.id, state)}
               onGrab={onGrab}
               onRelease={onRelease}
             />
@@ -158,31 +168,149 @@ function Scene({
 
 let nextId = 1
 
+function clampDimensionInput(value, min, max = BUILDING_DIMENSION_MAX) {
+  const v = parseFloat(value)
+  if (Number.isNaN(v)) return null
+  return Math.min(max, Math.max(min, v))
+}
+
+function DimensionInput({ label, value, min, max = BUILDING_DIMENSION_MAX, onChange }) {
+  const [draft, setDraft] = useState(String(value))
+
+  useEffect(() => {
+    setDraft(String(value))
+  }, [value])
+
+  const commitDraft = () => {
+    const next = clampDimensionInput(draft, min, max)
+    if (next == null) {
+      setDraft(String(value))
+      return
+    }
+    onChange(next)
+    setDraft(String(next))
+  }
+
+  return (
+    <div className="dimension-field">
+      <label>
+        {label}: <span className="kw-value">{value} m</span>
+      </label>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step="0.5"
+        value={draft}
+        onChange={(e) => {
+          const nextDraft = e.target.value
+          setDraft(nextDraft)
+          if (nextDraft.trim() === '' || nextDraft.endsWith('.')) return
+          const parsed = Number(nextDraft)
+          if (Number.isFinite(parsed) && parsed >= min && parsed <= max) {
+            onChange(parsed)
+          }
+        }}
+        onBlur={commitDraft}
+      />
+    </div>
+  )
+}
+
 export default function Demo2() {
-  const [roofKey, setRoofKey] = useState('ton')
-  const [mountKey, setMountKey] = useState('flush')
-  const [frameHeight, setFrameHeight] = useState(FRAME_HEIGHT.default)
-  const [frameTiltDirectionStep, setFrameTiltDirectionStep] = useState(
-    FRAME_TILT_DIRECTION_SLIDER.default,
-  )
-  const [frameTiltDirection, setFrameTiltDirection] = useState(
-    FRAME_TILT_DIRECTION_SLIDER.directions[FRAME_TILT_DIRECTION_SLIDER.default],
-  )
-  const [width, setWidth] = useState(HOUSE.width)
-  const [depth, setDepth] = useState(HOUSE.depth)
+  const initialStateRef = useRef(null)
+  if (initialStateRef.current == null) {
+    let initialState = DEFAULT_DEMO2_STATE
+    if (typeof window !== 'undefined') {
+      try {
+        initialState = parseDemo2State(window.localStorage.getItem(DEMO2_STORAGE_KEY))
+      } catch {
+        initialState = DEFAULT_DEMO2_STATE
+      }
+    }
+    initialStateRef.current = initialState
+    nextId = Math.max(nextId, nextStringId(initialState.strings))
+  }
+  const initialState = initialStateRef.current
+  const skipPersistRef = useRef(false)
+
+  const [roofKey, setRoofKey] = useState(initialState.roofKey)
+  const [mountKey, setMountKey] = useState(initialState.mountKey)
+  const [frameHeight, setFrameHeight] = useState(initialState.frameHeight)
+  const [width, setWidth] = useState(initialState.width)
+  const [depth, setDepth] = useState(initialState.depth)
+  const [lMainWidth, setLMainWidth] = useState(initialState.lMainWidth)
+  const [lMainDepth, setLMainDepth] = useState(initialState.lMainDepth)
+  const [lWingWidth, setLWingWidth] = useState(initialState.lWingWidth)
+  const [lWingDepth, setLWingDepth] = useState(initialState.lWingDepth)
   // kích thước tấm pin nhập theo mm (dài x rộng)
-  const [panelLen, setPanelLen] = useState(2278)
-  const [panelWid, setPanelWid] = useState(1133)
-  const [inputCount, setInputCount] = useState(9)
-  const [targetFace, setTargetFace] = useState(0) // mặt mái cho chuỗi mới
-  const [strings, setStrings] = useState([]) // [{id, count, offset, spin, orientation, faceIndex}]
-  const [selectedId, setSelectedId] = useState(null)
+  const [panelLen, setPanelLen] = useState(initialState.panelLen)
+  const [panelWid, setPanelWid] = useState(initialState.panelWid)
+  const [inputCount, setInputCount] = useState(initialState.inputCount)
+  const [targetFace, setTargetFace] = useState(initialState.targetFace) // mặt mái cho chuỗi mới
+  const [strings, setStrings] = useState(initialState.strings) // [{id, count, offset, spin, orientation, faceIndex}]
+  const [selectedId, setSelectedId] = useState(initialState.selectedId)
   const [dragging, setDragging] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
-  const [houseRotation, setHouseRotation] = useState(0) // hướng nhà (độ)
+  const [houseRotation, setHouseRotation] = useState(initialState.houseRotation) // hướng nhà (độ)
   const [recalibrateKey, setRecalibrateKey] = useState(0)
+  const [compactFrameExport, setCompactFrameExport] = useState(false)
+  const [frameCoverageMode, setFrameCoverageMode] = useState('full')
   const controlsRef = useRef(null)
   const canvasRef = useRef(null)
+
+  const persistedState = useMemo(() => ({
+    roofKey,
+    mountKey,
+    frameHeight,
+    width,
+    depth,
+    lMainWidth,
+    lMainDepth,
+    lWingWidth,
+    lWingDepth,
+    panelLen,
+    panelWid,
+    inputCount,
+    targetFace,
+    strings,
+    selectedId,
+    houseRotation,
+  }), [
+    roofKey,
+    mountKey,
+    frameHeight,
+    width,
+    depth,
+    lMainWidth,
+    lMainDepth,
+    lWingWidth,
+    lWingDepth,
+    panelLen,
+    panelWid,
+    inputCount,
+    targetFace,
+    strings,
+    selectedId,
+    houseRotation,
+  ])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (skipPersistRef.current) {
+      skipPersistRef.current = false
+      return
+    }
+    try {
+      const serialized = JSON.stringify(persistedState)
+      const isDefaultState = serialized === JSON.stringify(DEFAULT_DEMO2_STATE)
+      const hasSavedState = window.localStorage.getItem(DEMO2_STORAGE_KEY) != null
+      if (!hasSavedState && isDefaultState) return
+      window.localStorage.setItem(DEMO2_STORAGE_KEY, serialized)
+    } catch {
+      // Local storage can be unavailable in private or restricted browsing modes.
+    }
+  }, [persistedState])
 
   const compass = useCompass()
 
@@ -204,18 +332,36 @@ export default function Demo2() {
     setRecalibrateKey((k) => k + 1)
   }
 
-  const dims = useMemo(
-    () => ({ width, depth, wallHeight: HOUSE.wallHeight, roofHeight: HOUSE.roofHeight }),
-    [width, depth],
-  )
-
   const roof = ROOF_TYPES[roofKey]
+  const isBranchedRoof = roof.shape === 'l' || roof.shape === 'l-mirror' || roof.shape === 't'
+  useEffect(() => {
+    if (isBranchedRoof && lWingWidth > lMainWidth) setLWingWidth(lMainWidth)
+  }, [isBranchedRoof, lMainWidth, lWingWidth])
+
+  const dims = useMemo(
+    () => {
+      if (!isBranchedRoof) {
+        return { width, depth, wallHeight: HOUSE.wallHeight, roofHeight: HOUSE.roofHeight }
+      }
+      return {
+        width: lMainWidth,
+        depth: lMainDepth + lWingDepth,
+        lMainWidth,
+        lMainDepth,
+        lWingWidth: Math.min(lWingWidth, lMainWidth),
+        lWingDepth,
+        wallHeight: HOUSE.wallHeight,
+        roofHeight: HOUSE.roofHeight,
+      }
+    },
+    [depth, isBranchedRoof, lMainDepth, lMainWidth, lWingDepth, lWingWidth, width],
+  )
   const sceneFrameTiltDirection = useMemo(
     () => effectiveFrameTiltDirection(
-      frameTiltDirection,
+      'south',
       houseRotation + appliedHeading,
     ),
-    [frameTiltDirection, houseRotation, appliedHeading],
+    [houseRotation, appliedHeading],
   )
   const baseGeometry = useHouseGeometry(
     roof.shape,
@@ -224,11 +370,6 @@ export default function Demo2() {
     frameHeight,
     sceneFrameTiltDirection,
   )
-  // gắn kèm roof + dims để Scene/HouseShell dùng lại
-  const geometry = useMemo(
-    () => ({ ...baseGeometry, roof, dims }),
-    [baseGeometry, roof, dims],
-  )
   useEffect(() => {
     if (mountKey !== 'frame') return
     const effectiveHeight = maxFrameRailOffset(baseGeometry.frames)
@@ -236,15 +377,15 @@ export default function Demo2() {
   }, [baseGeometry.frames, frameHeight, mountKey])
 
   const faceCount = baseGeometry.faces.length
-  const faceLabels = faceCount > 1 ? ['Mái trái', 'Mái phải'] : ['Mái']
-  const sliderDirection = FRAME_TILT_DIRECTION_SLIDER.directions[frameTiltDirectionStep]
-
-  const setFrameDirection = (direction) => {
-    setFrameTiltDirection(direction)
-    const step = FRAME_TILT_DIRECTION_SLIDER.directions.indexOf(direction)
-    if (step >= 0) setFrameTiltDirectionStep(step)
-  }
-
+  const faceLabels = useMemo(() => {
+    if (roof.shape === 't') {
+      return ['Mái chính trước', 'Mái chính sau', 'Mái nhánh trái', 'Mái nhánh phải']
+    }
+    if (roof.shape === 'l' || roof.shape === 'l-mirror') {
+      return ['Mái chính trước', 'Mái chính sau', 'Mái nhánh ngoài', 'Mái nhánh trong']
+    }
+    return faceCount > 1 ? ['Mái trái', 'Mái phải'] : ['Mái']
+  }, [faceCount, roof.shape])
   // đổi mm -> m cho mô hình 3D (độ dày cố định, không cho nhập)
   const panel = useMemo(
     () => ({
@@ -254,6 +395,35 @@ export default function Demo2() {
       gap: PANEL.gap,
     }),
     [panelLen, panelWid],
+  )
+  const compactExportFrames = useMemo(
+    () => compactFramesForStrings({
+      frames: baseGeometry.frames,
+      faces: baseGeometry.faces,
+      strings,
+      panel,
+    }),
+    [baseGeometry.faces, baseGeometry.frames, panel, strings],
+  )
+  const shouldUseCompactFrames = mountKey === 'frame' &&
+    (compactFrameExport || frameCoverageMode === 'compact')
+  const displayGeometry = useMemo(
+    () => ({
+      ...baseGeometry,
+      frames: shouldUseCompactFrames
+        ? compactExportFrames
+        : baseGeometry.frames,
+      roof,
+      dims,
+    }),
+    [
+      baseGeometry,
+      compactExportFrames,
+      dims,
+      mountKey,
+      roof,
+      shouldUseCompactFrames,
+    ],
   )
 
   const selected = strings.find((s) => s.id === selectedId) || null
@@ -284,36 +454,11 @@ export default function Demo2() {
     )
   }
 
-  const setOffsetOf = (id, rawUV) => {
-    const faces = baseGeometry.faces
+  const setDragStateOf = (id, dragState) => {
     setStrings((prev) =>
       prev.map((s) => {
         if (s.id !== id) return s
-        let fi = s.faceIndex < faces.length ? s.faceIndex : 0
-        let [u, v] = rawUV
-        const halfH = faces[fi].areaH / 2
-
-        // Kéo qua NÓC mái -> tự nhảy sang mái bên kia (chỉ khi có 2 mặt).
-        // Quy ước: face 0 (mái trái) nóc ở v = -halfH; face 1 (mái phải) nóc ở v = +halfH.
-        if (faces.length > 1) {
-          if (fi === 0 && v < -halfH) {
-            const overshoot = -halfH - v
-            fi = 1
-            v = faces[1].areaH / 2 - overshoot
-          } else if (fi === 1 && v > halfH) {
-            const overshoot = v - halfH
-            fi = 0
-            v = -faces[0].areaH / 2 + overshoot
-          }
-        }
-
-        // clamp trong mặt mái hiện tại
-        const nf = faces[fi]
-        const nHalfW = nf.areaW / 2
-        const nHalfH = nf.areaH / 2
-        u = Math.max(-nHalfW, Math.min(nHalfW, u))
-        v = Math.max(-nHalfH, Math.min(nHalfH, v))
-        return { ...s, faceIndex: fi, offset: [u, v] }
+        return { ...s, ...dragState }
       }),
     )
   }
@@ -332,10 +477,54 @@ export default function Demo2() {
   const saveImage = () => {
     const canvas = canvasRef.current?.querySelector('canvas')
     if (!canvas) return
-    const link = document.createElement('a')
-    link.download = `demo2-${strings.length}chuoi.png`
-    link.href = canvas.toDataURL('image/png')
-    link.click()
+    const download = () => {
+      const link = document.createElement('a')
+      link.download = `demo2-${strings.length}chuoi.png`
+      link.href = canvas.toDataURL('image/png')
+      link.click()
+    }
+
+    if (mountKey !== 'frame' || strings.length === 0) {
+      download()
+      return
+    }
+
+    setCompactFrameExport(true)
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        download()
+        setCompactFrameExport(false)
+      })
+    })
+  }
+
+  const resetSimulation = () => {
+    skipPersistRef.current = true
+    try {
+      window.localStorage.removeItem(DEMO2_STORAGE_KEY)
+    } catch {
+      // Ignore storage failures; the visible state still resets.
+    }
+    const reset = DEFAULT_DEMO2_STATE
+    nextId = nextStringId(reset.strings)
+    setRoofKey(reset.roofKey)
+    setMountKey(reset.mountKey)
+    setFrameHeight(reset.frameHeight)
+    setWidth(reset.width)
+    setDepth(reset.depth)
+    setLMainWidth(reset.lMainWidth)
+    setLMainDepth(reset.lMainDepth)
+    setLWingWidth(reset.lWingWidth)
+    setLWingDepth(reset.lWingDepth)
+    setPanelLen(reset.panelLen)
+    setPanelWid(reset.panelWid)
+    setInputCount(reset.inputCount)
+    setTargetFace(reset.targetFace)
+    setStrings(reset.strings)
+    setSelectedId(reset.selectedId)
+    setHouseRotation(reset.houseRotation)
+    setFrameCoverageMode('full')
+    setDragging(false)
   }
 
   const totalPanels = strings.reduce((a, s) => a + s.count, 0)
@@ -350,13 +539,13 @@ export default function Demo2() {
           gl={{ preserveDrawingBuffer: true, antialias: true }}
         >
           <Scene
-            geometry={geometry}
+            geometry={displayGeometry}
             panel={panel}
             strings={strings}
             selectedId={selectedId}
             dragging={dragging}
             onSelect={setSelectedId}
-            onDragOffset={setOffsetOf}
+            onDragState={setDragStateOf}
             onGrab={() => setDragging(true)}
             onRelease={() => setDragging(false)}
             compassActive={compass.active}
@@ -446,62 +635,6 @@ export default function Demo2() {
         <p className="sub">Nhập số tấm, bấm Thêm. Mỗi chuỗi giữ độc lập.</p>
 
         <div className="field">
-          <label>
-            Chiều rộng nhà: <span className="kw-value">{width} m</span>
-          </label>
-          <div className="stepper">
-            <input
-              type="range"
-              min="4"
-              max="20"
-              step="0.5"
-              value={width}
-              onChange={(e) => setWidth(parseFloat(e.target.value))}
-            />
-            <input
-              type="number"
-              min="4"
-              max="20"
-              step="0.5"
-              value={width}
-              onChange={(e) => {
-                const v = parseFloat(e.target.value)
-                if (!Number.isNaN(v)) setWidth(Math.min(20, Math.max(4, v)))
-              }}
-              style={{ maxWidth: 70 }}
-            />
-          </div>
-        </div>
-
-        <div className="field">
-          <label>
-            Chiều dài nhà: <span className="kw-value">{depth} m</span>
-          </label>
-          <div className="stepper">
-            <input
-              type="range"
-              min="4"
-              max="24"
-              step="0.5"
-              value={depth}
-              onChange={(e) => setDepth(parseFloat(e.target.value))}
-            />
-            <input
-              type="number"
-              min="4"
-              max="24"
-              step="0.5"
-              value={depth}
-              onChange={(e) => {
-                const v = parseFloat(e.target.value)
-                if (!Number.isNaN(v)) setDepth(Math.min(24, Math.max(4, v)))
-              }}
-              style={{ maxWidth: 70 }}
-            />
-          </div>
-        </div>
-
-        <div className="field">
           <label>Loại mái</label>
           <div className="options">
             {Object.entries(ROOF_TYPES).map(([key, val]) => (
@@ -515,6 +648,51 @@ export default function Demo2() {
             ))}
           </div>
         </div>
+
+        {isBranchedRoof ? (
+          <div className="dimension-grid two">
+            <DimensionInput
+              label="Rộng mái chính"
+              value={lMainWidth}
+              min={4}
+              onChange={setLMainWidth}
+            />
+            <DimensionInput
+              label="Dài mái chính"
+              value={lMainDepth}
+              min={3}
+              onChange={setLMainDepth}
+            />
+            <DimensionInput
+              label="Rộng mái nhánh"
+              value={lWingWidth}
+              min={3}
+              max={lMainWidth}
+              onChange={setLWingWidth}
+            />
+            <DimensionInput
+              label="Dài mái nhánh"
+              value={lWingDepth}
+              min={3}
+              onChange={setLWingDepth}
+            />
+          </div>
+        ) : (
+          <div className="dimension-grid two">
+            <DimensionInput
+              label="Chiều rộng nhà"
+              value={width}
+              min={4}
+              onChange={setWidth}
+            />
+            <DimensionInput
+              label="Chiều dài nhà"
+              value={depth}
+              min={4}
+              onChange={setDepth}
+            />
+          </div>
+        )}
 
         <div className="field">
           <label>Cách lắp</label>
@@ -532,58 +710,36 @@ export default function Demo2() {
         </div>
 
         {mountKey === 'frame' && (
-          <>
-            <div className="field">
-              <label>Hướng nghiêng khung sắt</label>
-              <div className="options">
-                {FRAME_TILT_DIRECTION_SLIDER.directions.map((key) => (
-                  <div
-                    key={key}
-                    className={`opt ${frameTiltDirection === key ? 'active' : ''}`}
-                    onClick={() => setFrameDirection(key)}
-                  >
-                    {FRAME_TILT_DIRECTIONS[key].label}
-                  </div>
-                ))}
-              </div>
+          <div className="field">
+            <label>
+              Độ cao khung sắt:{' '}
+              <span className="kw-value">{frameHeight.toFixed(1)} m</span>
+            </label>
+            <input
+              type="range"
+              min={FRAME_HEIGHT.min}
+              max={FRAME_HEIGHT.max}
+              step={FRAME_HEIGHT.step}
+              value={frameHeight}
+              onChange={(e) => setFrameHeight(parseFloat(e.target.value))}
+            />
+            <div className="frame-actions">
+              <button
+                type="button"
+                className={`frame-action ${frameCoverageMode === 'compact' ? 'active' : ''}`}
+                onClick={() => setFrameCoverageMode('compact')}
+              >
+                Xoá khung sắt dư thừa
+              </button>
+              <button
+                type="button"
+                className={`frame-action ${frameCoverageMode === 'full' ? 'active' : ''}`}
+                onClick={() => setFrameCoverageMode('full')}
+              >
+                Hiện toàn bộ khung sắt
+              </button>
             </div>
-
-            <div className="field">
-              <label>
-                Chỉnh hướng nghiêng:{' '}
-                <span className="kw-value">
-                  {FRAME_TILT_DIRECTIONS[sliderDirection].label}
-                </span>
-              </label>
-              <input
-                type="range"
-                min={FRAME_TILT_DIRECTION_SLIDER.min}
-                max={FRAME_TILT_DIRECTION_SLIDER.max}
-                step={FRAME_TILT_DIRECTION_SLIDER.step}
-                value={frameTiltDirectionStep}
-                onChange={(e) => {
-                  const step = parseInt(e.target.value, 10)
-                  setFrameTiltDirectionStep(step)
-                  setFrameTiltDirection(FRAME_TILT_DIRECTION_SLIDER.directions[step])
-                }}
-              />
-            </div>
-
-            <div className="field">
-              <label>
-                Độ cao khung sắt:{' '}
-                <span className="kw-value">{frameHeight.toFixed(1)} m</span>
-              </label>
-              <input
-                type="range"
-                min={FRAME_HEIGHT.min}
-                max={FRAME_HEIGHT.max}
-                step={FRAME_HEIGHT.step}
-                value={frameHeight}
-                onChange={(e) => setFrameHeight(parseFloat(e.target.value))}
-              />
-            </div>
-          </>
+          </div>
         )}
 
         <div className="field">
@@ -704,23 +860,6 @@ export default function Demo2() {
               </div>
             </div>
 
-            {faceCount > 1 && (
-              <div className="field">
-                <label>Mặt mái của chuỗi đang chọn</label>
-                <div className="options">
-                  {faceLabels.map((lbl, i) => (
-                    <div
-                      key={i}
-                      className={`opt ${selected.faceIndex === i ? 'active' : ''}`}
-                      onClick={() => updateSelected({ faceIndex: i, offset: [0, 0] })}
-                    >
-                      {lbl}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
             <div className="field">
               <label>
                 Xoay chuỗi:{' '}
@@ -768,7 +907,9 @@ export default function Demo2() {
           📷 Lưu ảnh mô phỏng
         </button>
 
-        <a className="back-link" href="/demo1">← Xem demo 1</a>
+        <button className="save-btn reset-btn" onClick={resetSimulation}>
+          Reset mô phỏng
+        </button>
       </div>
     </div>
   )

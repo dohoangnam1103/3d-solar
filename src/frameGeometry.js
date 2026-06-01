@@ -1,3 +1,6 @@
+import * as THREE from 'three'
+import { layoutBlock } from './layout.js'
+
 export function worldVerticalPost(base, height) {
   return {
     a: base,
@@ -97,4 +100,122 @@ export function adjustedFrameHeightForClearance({
 
 export function maxFrameRailOffset(frames = []) {
   return frames.reduce((max, frame) => Math.max(max, frame.railOffset ?? 0), 0)
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value))
+}
+
+function rotatedPanelPoint(x, z, spin) {
+  const cos = Math.cos(spin)
+  const sin = Math.sin(spin)
+  return [
+    x * cos + z * sin,
+    -x * sin + z * cos,
+  ]
+}
+
+function shiftedWorldPoint(position = [0, 0, 0], rotation = [0, 0, 0], u = 0, v = 0) {
+  const point = new THREE.Vector3(u, 0, v).applyEuler(new THREE.Euler(...rotation))
+  return [
+    position[0] + point.x,
+    position[1] + point.y,
+    position[2] + point.z,
+  ]
+}
+
+function addToBounds(bounds, u, v) {
+  bounds.minU = Math.min(bounds.minU, u)
+  bounds.maxU = Math.max(bounds.maxU, u)
+  bounds.minV = Math.min(bounds.minV, v)
+  bounds.maxV = Math.max(bounds.maxV, v)
+}
+
+function stringBounds(string, panel) {
+  const block = layoutBlock(string.count, string.orientation, panel)
+  const [offsetU = 0, offsetV = 0] = string.offset || []
+  const spin = string.spin || 0
+  const bounds = {
+    minU: Infinity,
+    maxU: -Infinity,
+    minV: Infinity,
+    maxV: -Infinity,
+  }
+
+  block.positions.forEach(([panelU, panelV]) => {
+    ;[-1, 1].forEach((uSign) => {
+      ;[-1, 1].forEach((vSign) => {
+        const localU = panelU + uSign * (block.panelW / 2)
+        const localV = panelV + vSign * (block.panelH / 2)
+        const [rotatedU, rotatedV] = rotatedPanelPoint(localU, localV, spin)
+        addToBounds(bounds, offsetU + rotatedU, offsetV + rotatedV)
+      })
+    })
+  })
+
+  return bounds
+}
+
+export function compactFramesForStrings({
+  frames = [],
+  faces = [],
+  strings = [],
+  panel,
+  padding = 0.35,
+}) {
+  const boundsByFace = new Map()
+
+  strings.forEach((string) => {
+    const faceIndex = Math.max(0, Math.floor(string.faceIndex || 0))
+    if (!frames[faceIndex]) return
+
+    const bounds = stringBounds(string, panel)
+    const current = boundsByFace.get(faceIndex) || {
+      minU: Infinity,
+      maxU: -Infinity,
+      minV: Infinity,
+      maxV: -Infinity,
+    }
+    addToBounds(current, bounds.minU, bounds.minV)
+    addToBounds(current, bounds.maxU, bounds.maxV)
+    boundsByFace.set(faceIndex, current)
+  })
+
+  if (boundsByFace.size === 0) return frames
+
+  return frames.flatMap((frame, faceIndex) => {
+    const bounds = boundsByFace.get(faceIndex)
+    if (!bounds) return []
+
+    const face = faces[faceIndex] || frame
+    const maxAreaW = face.areaW ?? frame.areaW
+    const maxAreaH = face.areaH ?? frame.areaH
+    const paddedMinU = bounds.minU - padding
+    const paddedMaxU = bounds.maxU + padding
+    const paddedMinV = bounds.minV - padding
+    const paddedMaxV = bounds.maxV + padding
+    const areaW = Math.min(maxAreaW, paddedMaxU - paddedMinU)
+    const areaH = Math.min(maxAreaH, paddedMaxV - paddedMinV)
+    const centerU = clamp(
+      (paddedMinU + paddedMaxU) / 2,
+      -maxAreaW / 2 + areaW / 2,
+      maxAreaW / 2 - areaW / 2,
+    )
+    const centerV = clamp(
+      (paddedMinV + paddedMaxV) / 2,
+      -maxAreaH / 2 + areaH / 2,
+      maxAreaH / 2 - areaH / 2,
+    )
+
+    return [{
+      ...frame,
+      sourceFaceIndex: faceIndex,
+      areaW,
+      areaH,
+      position: shiftedWorldPoint(frame.position, frame.rotation, centerU, centerV),
+      topCenter: frame.topCenter
+        ? shiftedWorldPoint(frame.topCenter, frame.rotation, centerU, centerV)
+        : frame.topCenter,
+    }]
+  })
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import {
   adjustedFrameHeightForClearance,
+  compactFramesForStrings,
   effectiveFrameTiltDirection,
   frameTiltRotation,
   frameTiltVector,
@@ -94,4 +95,58 @@ test('max frame rail offset returns the effective height used by geometry', () =
   ])
 
   assert.equal(height, 0.9)
+})
+
+test('compactFramesForStrings shrinks export frame around placed strings', () => {
+  const frames = [{
+    mode: 'surface',
+    position: [0, 0, 0],
+    rotation: [0, 0, 0],
+    areaW: 10,
+    areaH: 8,
+    railOffset: 0.5,
+    topCenter: [0, 0, 0],
+    topTilt: 0,
+    tiltDirection: 'roof',
+  }]
+  const faces = [{ areaW: 10, areaH: 8 }]
+
+  const [frame] = compactFramesForStrings({
+    frames,
+    faces,
+    strings: [{
+      count: 3,
+      offset: [1, 0.5],
+      spin: 0,
+      orientation: 'portrait',
+      faceIndex: 0,
+    }],
+    panel: { width: 1, height: 2, gap: 0.1 },
+    padding: 0.25,
+  })
+
+  assert.equal(frame.areaW, 3.7)
+  assert.equal(frame.areaH, 2.5)
+  assert.ok(Math.abs(frame.position[0] - 1.05) < 1e-12)
+  assert.ok(Math.abs(frame.position[2] - 0.55) < 1e-12)
+  assert.ok(frame.areaW < frames[0].areaW)
+  assert.ok(frame.areaH < frames[0].areaH)
+})
+
+test('compactFramesForStrings keeps only faces that contain strings', () => {
+  const frames = [
+    { position: [0, 0, 0], rotation: [0, 0, 0], areaW: 10, areaH: 8 },
+    { position: [0, 0, 0], rotation: [0, 0, 0], areaW: 10, areaH: 8 },
+  ]
+  const faces = frames.map(({ areaW, areaH }) => ({ areaW, areaH }))
+
+  const compact = compactFramesForStrings({
+    frames,
+    faces,
+    strings: [{ count: 1, offset: [0, 0], spin: 0, orientation: 'portrait', faceIndex: 1 }],
+    panel: { width: 1, height: 2, gap: 0.1 },
+  })
+
+  assert.equal(compact.length, 1)
+  assert.equal(compact[0].sourceFaceIndex, 1)
 })
