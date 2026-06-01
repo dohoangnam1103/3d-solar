@@ -1,8 +1,30 @@
 import React, { useMemo } from 'react'
 import * as THREE from 'three'
-import { HOUSE, TILT_ANGLE } from './config.js'
-import SteelFrame from './SteelFrame.jsx'
+import { FRAME_HEIGHT, HOUSE, TILT_ANGLE } from './config.js'
+import SteelFrame, { SurfaceSteelFrame } from './SteelFrame.jsx'
+import {
+  adjustedFrameHeightForClearance,
+  frameTiltRotation,
+} from './frameGeometry.js'
 import { metalRoofMaps, tileRoofMaps, wallTexture } from './textures.js'
+
+function toWorldPoint(position, rotation, point) {
+  const v = new THREE.Vector3(...point).applyEuler(new THREE.Euler(...rotation))
+  return [v.x + position[0], v.y + position[1], v.z + position[2]]
+}
+
+function frameBaseSamples(face) {
+  const halfW = face.areaW / 2
+  const halfH = face.areaH / 2
+  return [
+    [-halfW, 0.06, -halfH],
+    [halfW, 0.06, -halfH],
+    [-halfW, 0.06, halfH],
+    [halfW, 0.06, halfH],
+    [0, 0.06, -halfH],
+    [0, 0.06, halfH],
+  ].map((point) => toWorldPoint(face.position, face.rotation, point))
+}
 
 // Mesh đa giác phẳng từ danh sách điểm 3D, có tính UV theo mét.
 export function RoofPolygon({ points, color, metalness, roughness, map, normalMap }) {
@@ -103,7 +125,13 @@ export function Equipment({ hasBattery, dims }) {
 
 // Tính hình học mái + danh sách MẶT lắp pin theo loại mái.
 // dims: { width, depth, wallHeight, roofHeight } — mặc định lấy từ HOUSE.
-export function useHouseGeometry(roofShape, dims = HOUSE) {
+export function useHouseGeometry(
+  roofShape,
+  dims = HOUSE,
+  mountKey = 'flush',
+  frameHeight = FRAME_HEIGHT.default,
+  frameTiltDirection = 'roof',
+) {
   const { width, depth, wallHeight, roofHeight } = dims
   const yTop = wallHeight
   const yRidge = wallHeight + roofHeight
@@ -111,7 +139,8 @@ export function useHouseGeometry(roofShape, dims = HOUSE) {
   return useMemo(() => {
     const meshes = []
     const faceList = []
-    let frameInfo = null
+    let frameInfo = []
+    const frameTilt = (TILT_ANGLE * Math.PI) / 180
 
     if (roofShape === 'mono') {
       const theta = Math.atan2(roofHeight, depth)
@@ -270,17 +299,78 @@ export function useHouseGeometry(roofShape, dims = HOUSE) {
           [-width / 2, yTop, -depth / 2],
         ],
       })
-      const tilt = (TILT_ANGLE * Math.PI) / 180
       const areaW = width - 1.2
       const areaH = depth - 1.2
-      const frontClearance = 0.4
-      const centerY = yTop + frontClearance + (areaH / 2) * Math.tan(tilt)
-      faceList.push({ position: [0, centerY, 0], rotation: [tilt, 0, 0], areaW, areaH })
-      frameInfo = { areaW, areaH, tilt, centerY }
+      if (mountKey === 'frame') {
+        const direction = frameTiltDirection === 'roof' ? 'south' : frameTiltDirection
+        faceList.push({
+          position: [0, yTop + frameHeight, 0],
+          rotation: frameTiltRotation(direction, frameTilt),
+          areaW,
+          areaH,
+        })
+        frameInfo = [{
+          mode: 'surface',
+          position: [0, yTop, 0],
+          rotation: [0, 0, 0],
+          areaW,
+          areaH,
+          railOffset: frameHeight,
+          topCenter: [0, yTop, 0],
+          topTilt: frameTilt,
+          tiltDirection: direction,
+        }]
+      } else {
+        faceList.push({ position: [0, yTop + 0.03, 0], rotation: [0, 0, 0], areaW, areaH })
+      }
     }
 
-    return { roofMeshes: meshes, faces: faceList, frame: frameInfo, yTop }
-  }, [roofShape, width, depth, roofHeight, yTop, yRidge])
+    if (mountKey === 'frame' && roofShape !== 'flat') {
+      frameInfo = faceList.map((face) => {
+        const railOffset = frameTiltDirection === 'roof'
+          ? frameHeight
+          : adjustedFrameHeightForClearance({
+            requestedHeight: frameHeight,
+            bases: frameBaseSamples(face),
+            center: face.position,
+            tilt: frameTilt,
+            direction: frameTiltDirection,
+            clearance: 0.2,
+          })
+
+        return {
+          mode: 'surface',
+          position: face.position,
+          rotation: face.rotation,
+          areaW: face.areaW,
+          areaH: face.areaH,
+          railOffset,
+          topCenter: face.position,
+          topTilt: frameTilt,
+          tiltDirection: frameTiltDirection,
+        }
+      })
+      faceList.forEach((face) => {
+        const frame = frameInfo[faceList.indexOf(face)]
+        face.position = [face.position[0], face.position[1] + frame.railOffset, face.position[2]]
+        if (frameTiltDirection !== 'roof') {
+          face.rotation = frameTiltRotation(frameTiltDirection, frameTilt)
+        }
+      })
+    }
+
+    return { roofMeshes: meshes, faces: faceList, frames: frameInfo, yTop }
+  }, [
+    roofShape,
+    mountKey,
+    frameHeight,
+    frameTiltDirection,
+    width,
+    depth,
+    roofHeight,
+    yTop,
+    yRidge,
+  ])
 }
 
 // Vỏ nhà: tường + mái + lan can + giàn khung sắt (không gồm tấm pin).
@@ -292,7 +382,7 @@ export default function HouseShell({
   showEquipment = true,
 }) {
   const { width, depth } = dims
-  const { roofMeshes, frame, yTop } = geometry
+  const { roofMeshes, frames = [], yTop } = geometry
   const wallTex = useMemo(() => wallTexture(), [])
   const roofMaps = useMemo(() => {
     if (roof.texture === 'metal') return metalRoofMaps()
@@ -329,14 +419,29 @@ export default function HouseShell({
         </group>
       )}
 
-      {roof.mount === 'tilt' && frame && (
-        <SteelFrame
-          areaW={frame.areaW}
-          areaH={frame.areaH}
-          tilt={frame.tilt}
-          centerY={frame.centerY}
-          deckY={yTop}
-        />
+      {frames.map((frame, i) =>
+        frame.mode === 'flatTilt' ? (
+          <SteelFrame
+            key={`frame-${i}`}
+            areaW={frame.areaW}
+            areaH={frame.areaH}
+            tilt={frame.tilt}
+            centerY={frame.centerY}
+            deckY={yTop}
+          />
+        ) : (
+          <SurfaceSteelFrame
+            key={`frame-${i}`}
+            areaW={frame.areaW}
+            areaH={frame.areaH}
+            railOffset={frame.railOffset}
+            position={frame.position}
+            rotation={frame.rotation}
+            topCenter={frame.topCenter}
+            topTilt={frame.topTilt}
+            tiltDirection={frame.tiltDirection}
+          />
+        ),
       )}
 
       {showEquipment && <Equipment hasBattery={hasBattery} dims={dims} />}

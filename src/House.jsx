@@ -4,8 +4,16 @@ import SolarArray from './SolarArray.jsx'
 import HouseShell, { useHouseGeometry } from './HouseShell.jsx'
 
 // Demo 1: nhà + mái + pin bố trí tự động theo số tấm & số chuỗi.
-export default function House({ roof, count, nStrings, hasBattery, editable, resetKey }) {
-  const geometry = useHouseGeometry(roof.shape)
+export default function House({
+  roof,
+  mountKey,
+  count,
+  nStrings,
+  hasBattery,
+  editable,
+  resetKey,
+}) {
+  const geometry = useHouseGeometry(roof.shape, undefined, mountKey)
   const { faces } = geometry
 
   const assign = useMemo(

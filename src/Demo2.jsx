@@ -11,7 +11,16 @@ import HouseShell, { useHouseGeometry } from './HouseShell.jsx'
 import MovableString from './MovableString.jsx'
 import CompassRose from './CompassRose.jsx'
 import useCompass from './useCompass.js'
-import { ROOF_TYPES, HOUSE, PANEL } from './config.js'
+import { effectiveFrameTiltDirection, maxFrameRailOffset } from './frameGeometry.js'
+import {
+  FRAME_HEIGHT,
+  FRAME_TILT_DIRECTION_SLIDER,
+  FRAME_TILT_DIRECTIONS,
+  MOUNT_TYPES,
+  ROOF_TYPES,
+  HOUSE,
+  PANEL,
+} from './config.js'
 import { groundTexture } from './textures.js'
 
 import * as THREE from 'three'
@@ -151,6 +160,14 @@ let nextId = 1
 
 export default function Demo2() {
   const [roofKey, setRoofKey] = useState('ton')
+  const [mountKey, setMountKey] = useState('flush')
+  const [frameHeight, setFrameHeight] = useState(FRAME_HEIGHT.default)
+  const [frameTiltDirectionStep, setFrameTiltDirectionStep] = useState(
+    FRAME_TILT_DIRECTION_SLIDER.default,
+  )
+  const [frameTiltDirection, setFrameTiltDirection] = useState(
+    FRAME_TILT_DIRECTION_SLIDER.directions[FRAME_TILT_DIRECTION_SLIDER.default],
+  )
   const [width, setWidth] = useState(HOUSE.width)
   const [depth, setDepth] = useState(HOUSE.depth)
   // kích thước tấm pin nhập theo mm (dài x rộng)
@@ -193,14 +210,40 @@ export default function Demo2() {
   )
 
   const roof = ROOF_TYPES[roofKey]
-  const baseGeometry = useHouseGeometry(roof.shape, dims)
+  const sceneFrameTiltDirection = useMemo(
+    () => effectiveFrameTiltDirection(
+      frameTiltDirection,
+      houseRotation + appliedHeading,
+    ),
+    [frameTiltDirection, houseRotation, appliedHeading],
+  )
+  const baseGeometry = useHouseGeometry(
+    roof.shape,
+    dims,
+    mountKey,
+    frameHeight,
+    sceneFrameTiltDirection,
+  )
   // gắn kèm roof + dims để Scene/HouseShell dùng lại
   const geometry = useMemo(
     () => ({ ...baseGeometry, roof, dims }),
     [baseGeometry, roof, dims],
   )
+  useEffect(() => {
+    if (mountKey !== 'frame') return
+    const effectiveHeight = maxFrameRailOffset(baseGeometry.frames)
+    if (effectiveHeight > frameHeight) setFrameHeight(effectiveHeight)
+  }, [baseGeometry.frames, frameHeight, mountKey])
+
   const faceCount = baseGeometry.faces.length
   const faceLabels = faceCount > 1 ? ['Mái trái', 'Mái phải'] : ['Mái']
+  const sliderDirection = FRAME_TILT_DIRECTION_SLIDER.directions[frameTiltDirectionStep]
+
+  const setFrameDirection = (direction) => {
+    setFrameTiltDirection(direction)
+    const step = FRAME_TILT_DIRECTION_SLIDER.directions.indexOf(direction)
+    if (step >= 0) setFrameTiltDirectionStep(step)
+  }
 
   // đổi mm -> m cho mô hình 3D (độ dày cố định, không cho nhập)
   const panel = useMemo(
@@ -359,10 +402,13 @@ export default function Demo2() {
           </div>
           <input
             type="range"
+            aria-label="Chỉnh hướng nhà"
             min="0"
             max="360"
             step="1"
             value={houseRotation}
+            onPointerDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
             onChange={(e) => setHouseRotation(parseInt(e.target.value, 10))}
           />
           {compass.error && <p className="compass-err-overlay">{compass.error}</p>}
@@ -456,7 +502,7 @@ export default function Demo2() {
         </div>
 
         <div className="field">
-          <label>Loại mái / cách lắp</label>
+          <label>Loại mái</label>
           <div className="options">
             {Object.entries(ROOF_TYPES).map(([key, val]) => (
               <div
@@ -469,6 +515,76 @@ export default function Demo2() {
             ))}
           </div>
         </div>
+
+        <div className="field">
+          <label>Cách lắp</label>
+          <div className="options">
+            {Object.entries(MOUNT_TYPES).map(([key, val]) => (
+              <div
+                key={key}
+                className={`opt ${mountKey === key ? 'active' : ''}`}
+                onClick={() => setMountKey(key)}
+              >
+                {val.label}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {mountKey === 'frame' && (
+          <>
+            <div className="field">
+              <label>Hướng nghiêng khung sắt</label>
+              <div className="options">
+                {FRAME_TILT_DIRECTION_SLIDER.directions.map((key) => (
+                  <div
+                    key={key}
+                    className={`opt ${frameTiltDirection === key ? 'active' : ''}`}
+                    onClick={() => setFrameDirection(key)}
+                  >
+                    {FRAME_TILT_DIRECTIONS[key].label}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="field">
+              <label>
+                Chỉnh hướng nghiêng:{' '}
+                <span className="kw-value">
+                  {FRAME_TILT_DIRECTIONS[sliderDirection].label}
+                </span>
+              </label>
+              <input
+                type="range"
+                min={FRAME_TILT_DIRECTION_SLIDER.min}
+                max={FRAME_TILT_DIRECTION_SLIDER.max}
+                step={FRAME_TILT_DIRECTION_SLIDER.step}
+                value={frameTiltDirectionStep}
+                onChange={(e) => {
+                  const step = parseInt(e.target.value, 10)
+                  setFrameTiltDirectionStep(step)
+                  setFrameTiltDirection(FRAME_TILT_DIRECTION_SLIDER.directions[step])
+                }}
+              />
+            </div>
+
+            <div className="field">
+              <label>
+                Độ cao khung sắt:{' '}
+                <span className="kw-value">{frameHeight.toFixed(1)} m</span>
+              </label>
+              <input
+                type="range"
+                min={FRAME_HEIGHT.min}
+                max={FRAME_HEIGHT.max}
+                step={FRAME_HEIGHT.step}
+                value={frameHeight}
+                onChange={(e) => setFrameHeight(parseFloat(e.target.value))}
+              />
+            </div>
+          </>
+        )}
 
         <div className="field">
           <label>Kích thước tấm pin (mm)</label>

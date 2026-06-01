@@ -4,7 +4,8 @@ Mô phỏng 3D hệ điện mặt trời trên nền web — giúp khách hàng 
 
 ## Tính năng
 
-- Dựng mô hình 3D ngôi nhà với 4 kiểu mái: mái tôn (dốc 1 phía), mái ngói, mái Nhật, khung sắt tầng thượng.
+- Dựng mô hình 3D ngôi nhà với 4 kiểu mái: mái tôn (dốc 1 phía), mái ngói, mái Nhật, mái bằng.
+- Chọn cách lắp áp mái hoặc lắp thêm khung sắt đỡ tấm pin.
 - Sinh lưới tấm pin theo công suất (kW) và số chuỗi (string), tự bố trí trên các mặt mái.
 - Vật liệu chân thực (tôn sóng, ngói, kính pin) bằng texture sinh trong code, chạy offline.
 - Xoay/zoom bằng chuột và cảm ứng.

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react'
 import * as THREE from 'three'
+import { worldVerticalPost, worldVerticalTop } from './frameGeometry.js'
 
 // Vật liệu thép mạ kẽm dùng chung.
 const STEEL = { color: '#8b9198', metalness: 0.78, roughness: 0.34 }
@@ -127,6 +128,113 @@ export default function SteelFrame({ areaW, areaH, tilt, centerY, deckY }) {
         a={[x, postBaseY, zb]}
         b={[x, railY(zf) - 0.06, zf]}
         r={0.03}
+      />,
+    )
+  })
+
+  return <group>{elements}</group>
+}
+
+// Giàn khung sắt bám theo mặt mái dốc, nhưng trụ đứng vuông góc với mặt đất.
+export function SurfaceSteelFrame({
+  areaW,
+  areaH,
+  railOffset = 0.46,
+  position,
+  rotation,
+  topCenter,
+  topTilt = 0,
+  tiltDirection = 'roof',
+}) {
+  const { colXs, rowZs } = useMemo(() => {
+    const nCols = Math.max(1, Math.round(areaW / 2.3))
+    const cols = []
+    for (let i = 0; i <= nCols; i++) cols.push(-areaW / 2 + (i * areaW) / nCols)
+
+    const inset = 0.35
+    const rows = [-areaH / 2 + inset, areaH / 2 - inset]
+    if (areaH > 6) rows.splice(1, 0, 0)
+    return { colXs: cols, rowZs: rows }
+  }, [areaW, areaH])
+
+  const euler = useMemo(() => new THREE.Euler(...rotation), [rotation])
+  const toWorld = (x, y, z) => {
+    const point = new THREE.Vector3(x, y, z).applyEuler(euler)
+    point.x += position[0]
+    point.y += position[1]
+    point.z += position[2]
+    return point.toArray()
+  }
+
+  const baseLift = 0.06
+  const postHeight = railOffset
+  const topPoint = (x, z, height = postHeight) => {
+    const base = toWorld(x, baseLift, z)
+    if (tiltDirection === 'roof') return worldVerticalPost(base, height).b
+    return worldVerticalTop(base, {
+      height,
+      center: topCenter,
+      tilt: topTilt,
+      direction: tiltDirection,
+    })
+  }
+  const elements = []
+
+  colXs.forEach((x, ci) => {
+    rowZs.forEach((z, ri) => {
+      const base = toWorld(x, baseLift, z)
+      elements.push(
+        <Strut
+          key={`sf-p-${ci}-${ri}`}
+          a={base}
+          b={topPoint(x, z)}
+          r={0.04}
+        />,
+      )
+    })
+  })
+
+  const zBack = -areaH / 2 + 0.1
+  const zFront = areaH / 2 - 0.1
+  colXs.forEach((x, ci) => {
+    elements.push(
+      <Strut
+        key={`sf-rail-${ci}`}
+        a={topPoint(x, zBack)}
+        b={topPoint(x, zFront)}
+        r={0.04}
+      />,
+    )
+  })
+
+  rowZs.forEach((z, ri) => {
+    elements.push(
+      <Strut
+        key={`sf-beam-${ri}`}
+        a={topPoint(colXs[0], z, postHeight - 0.06)}
+        b={topPoint(colXs[colXs.length - 1], z, postHeight - 0.06)}
+        r={0.04}
+      />,
+    )
+  })
+
+  ;[colXs[0], colXs[colXs.length - 1]].forEach((x, i) => {
+    const zb = -areaH / 2 + 0.4
+    const zf = areaH / 2 - 0.4
+    elements.push(
+      <Strut
+        key={`sf-brace-a-${i}`}
+        a={toWorld(x, baseLift, zf)}
+        b={topPoint(x, zb, postHeight - 0.06)}
+        r={0.028}
+      />,
+    )
+    elements.push(
+      <Strut
+        key={`sf-brace-b-${i}`}
+        a={toWorld(x, baseLift, zb)}
+        b={topPoint(x, zf, postHeight - 0.06)}
+        r={0.028}
       />,
     )
   })

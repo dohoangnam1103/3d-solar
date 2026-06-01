@@ -8,7 +8,7 @@ import {
   SoftShadows,
 } from '@react-three/drei'
 import House from './House.jsx'
-import { ROOF_TYPES, SYSTEM_TYPES, PANEL } from './config.js'
+import { MOUNT_TYPES, ROOF_TYPES, SYSTEM_TYPES, PANEL } from './config.js'
 import { panelCountFromKw, assignStrings, roofFaces, layoutGivenStrings } from './layout.js'
 import { groundTexture } from './textures.js'
 
@@ -22,7 +22,7 @@ function Ground() {
   )
 }
 
-function Scene({ roofKey, systemKey, count, nStrings, editMode, resetKey }) {
+function Scene({ roofKey, mountKey, systemKey, count, nStrings, editMode, resetKey }) {
   const roof = ROOF_TYPES[roofKey]
   const system = SYSTEM_TYPES[systemKey]
 
@@ -46,6 +46,7 @@ function Scene({ roofKey, systemKey, count, nStrings, editMode, resetKey }) {
 
       <House
         roof={roof}
+        mountKey={mountKey}
         count={count}
         nStrings={nStrings}
         hasBattery={system.hasBattery}
@@ -74,6 +75,7 @@ export default function App() {
   const [kw, setKw] = useState(5)
   const [count, setCount] = useState(panelCountFromKw(5))
   const [roofKey, setRoofKey] = useState('ton')
+  const [mountKey, setMountKey] = useState('flush')
   const [systemKey, setSystemKey] = useState('bamtai')
   const [nStrings, setNStrings] = useState(1)
   const [editMode, setEditMode] = useState(false)
@@ -122,6 +124,7 @@ export default function App() {
         >
           <Scene
             roofKey={roofKey}
+            mountKey={mountKey}
             systemKey={systemKey}
             count={count}
             nStrings={nStrings}
@@ -210,13 +213,28 @@ export default function App() {
         </div>
 
         <div className="field">
-          <label>Loại mái / cách lắp</label>
+          <label>Loại mái</label>
           <div className="options">
             {Object.entries(ROOF_TYPES).map(([key, val]) => (
               <div
                 key={key}
                 className={`opt ${roofKey === key ? 'active' : ''}`}
                 onClick={() => setRoofKey(key)}
+              >
+                {val.label}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Cách lắp</label>
+          <div className="options">
+            {Object.entries(MOUNT_TYPES).map(([key, val]) => (
+              <div
+                key={key}
+                className={`opt ${mountKey === key ? 'active' : ''}`}
+                onClick={() => setMountKey(key)}
               >
                 {val.label}
               </div>
@@ -237,7 +255,9 @@ export default function App() {
           )}
           Hệ thống: <b>{SYSTEM_TYPES[systemKey].label}</b>
           <br />
-          Cách lắp: <b>{roof.label}</b>
+          Loại mái: <b>{roof.label}</b>
+          <br />
+          Cách lắp: <b>{MOUNT_TYPES[mountKey].label}</b>
           {fit.placed < count && (
             <>
               <br />

@@ -61,6 +61,47 @@ body,
 
 .field input[type='range'] {
   width: 100%;
+  height: 38px;
+  padding: 13px 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.field input[type='range']::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1473e6, #79b8ff);
+}
+
+.field input[type='range']::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -13px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #1473e6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.field input[type='range']::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1473e6, #79b8ff);
+}
+
+.field input[type='range']::-moz-range-thumb {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #1473e6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .kw-value {
@@ -459,4 +500,45 @@ body,
 
 .house-dir-overlay input[type='range'] {
   width: 100%;
+  height: 38px;
+  padding: 13px 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.house-dir-overlay input[type='range']::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1473e6, #79b8ff);
+}
+
+.house-dir-overlay input[type='range']::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -13px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #1473e6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.house-dir-overlay input[type='range']::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1473e6, #79b8ff);
+}
+
+.house-dir-overlay input[type='range']::-moz-range-thumb {
+  width: 30px;
+  height: 30px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #1473e6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }

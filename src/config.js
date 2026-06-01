@@ -18,7 +18,7 @@ export const HOUSE = {
   roofHeight: 2.4, // chiều cao phần mái dốc
 }
 
-// Các loại mái hỗ trợ.
+// Các loại mái hỗ trợ: chỉ mô tả hình dạng/vật liệu mái.
 export const ROOF_TYPES = {
   ton: {
     label: 'Mái tôn',
@@ -26,7 +26,6 @@ export const ROOF_TYPES = {
     metalness: 0.55,
     roughness: 0.45,
     shape: 'mono', // mái dốc 1 phía (lệch), từ sau ra trước nhà
-    mount: 'flush', // áp mái
     texture: 'metal',
   },
   ngoi: {
@@ -35,7 +34,6 @@ export const ROOF_TYPES = {
     metalness: 0.05,
     roughness: 0.85,
     shape: 'gable',
-    mount: 'flush',
     texture: 'tile',
   },
   nhat: {
@@ -44,18 +42,51 @@ export const ROOF_TYPES = {
     metalness: 0.1,
     roughness: 0.8,
     shape: 'hip', // mái dốc 4 phía
-    mount: 'flush',
     texture: 'tile',
   },
-  khung: {
-    label: 'Khung sắt tầng thượng',
+  bang: {
+    label: 'Mái bằng',
     color: '#d9d4c5',
     metalness: 0.1,
     roughness: 0.9,
-    shape: 'flat', // sân thượng phẳng
-    mount: 'tilt', // pin đặt nghiêng trên khung sắt
+    shape: 'flat',
     texture: null,
   },
+}
+
+// Cách lắp pin trên loại mái đã chọn.
+export const MOUNT_TYPES = {
+  flush: {
+    label: 'Áp mái',
+    hasFrame: false,
+  },
+  frame: {
+    label: 'Có khung sắt',
+    hasFrame: true,
+  },
+}
+
+export const FRAME_HEIGHT = {
+  min: 0.2,
+  max: 5,
+  step: 0.1,
+  default: 0.5,
+}
+
+export const FRAME_TILT_DIRECTIONS = {
+  roof: { label: 'Theo mái' },
+  north: { label: 'Bắc' },
+  south: { label: 'Nam' },
+  east: { label: 'Đông' },
+  west: { label: 'Tây' },
+}
+
+export const FRAME_TILT_DIRECTION_SLIDER = {
+  min: 0,
+  max: 3,
+  step: 1,
+  default: 2,
+  directions: ['east', 'west', 'south', 'north'],
 }
 
 // Hệ thống: hybrid hay bám tải.
@@ -70,4 +101,4 @@ export const SYSTEM_TYPES = {
   },
 }
 
-export const TILT_ANGLE = 11 // độ nghiêng khung sắt (độ) trên mái phẳng
+export const TILT_ANGLE = 10 // độ nghiêng cố định của khung sắt (độ)

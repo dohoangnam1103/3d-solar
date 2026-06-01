@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { getScreenOrientationAngle, normalizeCompassHeading } from './compass.js'
 
 // Hook xử lý cảm biến la bàn (DeviceOrientation).
 //  - supported: thiết bị có vẻ hỗ trợ (mobile/tablet có cảm biến)
@@ -23,18 +24,10 @@ export default function useCompass() {
   }, [])
 
   const onOrientation = useCallback((e) => {
-    let h = null
-    // iOS: webkitCompassHeading (đã là hướng la bàn thực, CW từ Bắc)
-    if (typeof e.webkitCompassHeading === 'number') {
-      h = e.webkitCompassHeading
-    } else if (e.absolute && typeof e.alpha === 'number') {
-      // Android (absolute): alpha quay ngược chiều kim đồng hồ
-      h = 360 - e.alpha
-    } else if (typeof e.alpha === 'number') {
-      h = 360 - e.alpha
-    }
-    if (h == null || Number.isNaN(h)) return
-    h = (h + 360) % 360
+    const h = normalizeCompassHeading(e, {
+      screenAngle: getScreenOrientationAngle(window),
+    })
+    if (h == null) return
     // chỉ cập nhật khi đổi đáng kể để giảm re-render
     if (Math.abs(h - lastRef.current) < 1) return
     lastRef.current = h
